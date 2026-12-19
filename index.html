@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0b101b">
+<meta name="description" content="Трекер звичок — маленькі кроки, великі результати.">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<title>My Habit Tracker</title>
+<style>
+:root {
+    --bg: #0b101b;
+    --card: #131c2e;
+    --card-2: #1c2840;
+    --text: #f3f7ff;
+    --muted: #9fb0cc;
+    --accent: #f2b263;
+    --accent-soft: rgba(242, 178, 99, 0.16);
+    --ok: #38d399;
+    --ok-soft: rgba(56, 211, 153, 0.18);
+    --danger: #e05a6d;
+    --border: rgba(186, 210, 255, 0.14);
+}
+* { box-sizing: border-box; }
+body {
+    margin: 0;
+    padding: 28px 16px 64px;
+    min-height: 100vh;
+    background:
+        radial-gradient(900px 420px at 15% -5%, rgba(56, 189, 248, 0.18), transparent 60%),
+        radial-gradient(700px 380px at 90% 8%, rgba(56, 211, 153, 0.14), transparent 60%),
+        linear-gradient(180deg, #0d1424 0%, var(--bg) 55%, #070b13 100%);
+    color: var(--text);
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+}
+.container { max-width: 720px; margin: 0 auto; }
+header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+h1 { margin: 0; font-size: 30px; letter-spacing: -0.02em; }
+.subtitle { margin: 6px 0 0; color: var(--muted); }
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 22px 0; }
+@media (max-width: 560px) {
+    .stats { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+    .stat { padding: 12px 9px; border-radius: 12px; }
+    .stat strong { font-size: clamp(18px, 5vw, 24px); }
+    .stat small { font-size: 11px; line-height: 1.3; }
+}
+.stat { background: var(--card); border: 1px solid var(--border); padding: 16px 18px; border-radius: 16px; }
+.stat strong { display: block; font-size: 26px; margin-top: 6px; color: var(--accent); }
+.card { background: var(--card); border: 1px solid var(--border); padding: 18px; border-radius: 16px; margin-bottom: 12px; }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.card h3 { margin: 0; font-size: 16px; }
+.donut-layout { display: flex; align-items: center; justify-content: center; gap: clamp(24px, 7vw, 64px); padding: 14px 0 8px; }
+.donut { width: 190px; height: 190px; position: relative; flex: 0 0 auto; }
+.donut svg { width: 100%; height: 100%; transform: rotate(-90deg); overflow: visible; }
+.donut-track, .donut-value { fill: none; stroke-width: 13; }
+.donut-track { stroke: var(--card-2); }
+.donut-value { stroke: var(--ok); stroke-linecap: round; stroke-dasharray: 452.39; stroke-dashoffset: 452.39; transition: stroke-dashoffset .55s ease; }
+.donut-center { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.donut-center strong { font-size: 36px; line-height: 1.1; color: var(--text); }
+.donut-center span { color: var(--muted); font-size: 13px; margin-top: 5px; }
+.donut-legend { width: min(100%, 260px); display: grid; gap: 14px; }
+.donut-legend > div { display: grid; grid-template-columns: 12px 1fr auto; align-items: center; gap: 9px; color: var(--muted); font-size: 14px; }
+.donut-legend strong { color: var(--text); font-variant-numeric: tabular-nums; }
+.legend-dot { width: 10px; height: 10px; border-radius: 50%; }
+.done-dot { background: var(--ok); }
+.missed-dot { background: var(--card-2); border: 1px solid var(--muted); }
+.chart-caption { font-size: 13px; color: var(--muted); margin: 2px 0 0; line-height: 1.5; }
+@media (max-width: 480px) { .donut-layout { flex-direction: column; gap: 18px; } .donut-legend { width: 100%; } }
+.cat-list { display: grid; gap: 10px; margin-top: 12px; }
+.cat-row { display: grid; grid-template-columns: 110px 1fr 78px; align-items: center; gap: 10px; font-size: 13px; }
+.cat-bar-bg { height: 8px; background: var(--card-2); border-radius: 999px; overflow: hidden; }
+.cat-bar { height: 100%; background: linear-gradient(90deg, #38bdf8, var(--ok)); border-radius: 999px; transition: width 0.2s ease; }
+.controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin: 16px 0 14px; }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; }
+.filter-btn.active { background: var(--accent); color: #111827; font-weight: 700; }
+.search-input { max-width: 240px; padding: 9px 12px; font-size: 14px; }
+.habit { display: flex; flex-direction: column; gap: 14px; }
+.habit-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.habit.done .habit-name { text-decoration: line-through; opacity: 0.65; }
+.habit-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 5px; }
+.badge { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--card-2); color: var(--muted); }
+.streak { font-size: 12px; color: var(--accent); background: var(--accent-soft); padding: 3px 9px; border-radius: 999px; }
+.consistency { font-size: 12px; color: #8ff0c9; background: var(--ok-soft); padding: 3px 9px; border-radius: 999px; }
+.habit-name { font-size: 17px; font-weight: 600; }
+.actions { display: flex; gap: 6px; flex-shrink: 0; }
+.heatmap-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.heatmap { display: grid; grid-template-columns: repeat(14, 1fr); gap: 5px; }
+@media (max-width: 520px) { .heatmap { grid-template-columns: repeat(7, 1fr); } }
+.heat-cell { aspect-ratio: 1 / 1; min-height: 22px; border-radius: 6px; border: 1px solid var(--border); background: var(--card-2); padding: 0; font-size: 10px; color: var(--muted); display: grid; place-items: center; }
+.heat-cell.done { background: var(--ok); color: #072118; border-color: transparent; font-weight: 700; }
+button { border: 1px solid var(--border); cursor: pointer; border-radius: 10px; padding: 10px 13px; color: var(--text); background: var(--card-2); font-size: 14px; touch-action: manipulation; min-height: 42px; }
+button:hover { filter: brightness(1.08); }
+button:active { transform: scale(0.98); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.primary { background: var(--accent); color: #111827; border-color: transparent; font-weight: 700; }
+.check.done { background: var(--ok); color: #072118; border-color: transparent; font-weight: 700; }
+.delete { background: var(--danger); border-color: transparent; }
+.form-row { display: grid; grid-template-columns: 1fr 175px; gap: 10px; }
+@media (max-width: 540px) { .form-row { grid-template-columns: 1fr; } }
+input, select { width: 100%; padding: 12px 14px; background: var(--card-2); color: var(--text); border: 1px solid var(--border); border-radius: 10px; font-size: 15px; }
+.add { width: 100%; padding: 13px; margin-top: 10px; }
+.status { min-height: 18px; margin-top: 8px; font-size: 13px; color: var(--muted); }
+.progress { height: 11px; background: var(--card-2); border-radius: 999px; overflow: hidden; }
+.bar { height: 100%; width: 0%; background: linear-gradient(90deg, #38bdf8, var(--ok), var(--accent)); transition: width 0.2s ease; }
+small { color: var(--muted); }
+@media (max-width: 600px) {
+    body { padding: 18px 10px 40px; }
+    h1 { font-size: 26px; }
+    .toolbar { width: 100%; }
+    .toolbar button { flex: 1; }
+    .card { padding: 14px; border-radius: 14px; }
+    .controls { align-items: stretch; }
+    .filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; }
+    .filters button { padding: 9px 5px; }
+    .search-input { max-width: none; width: 100%; }
+    .habit-top { align-items: flex-start; flex-direction: column; }
+    .habit-top > div:first-child { width: 100%; }
+    .actions { width: 100%; }
+    .actions button { flex: 1; }
+    .cat-row { grid-template-columns: 82px minmax(30px, 1fr) 72px; gap: 7px; font-size: 12px; }
+    .heatmap { gap: 4px; }
+    .heat-cell { min-height: 30px; font-size: 11px; }
+}
+@media (max-width: 360px) {
+    .stats { grid-template-columns: 1fr; }
+    .stat { display: flex; justify-content: space-between; align-items: center; }
+    .stat strong { margin-top: 0; }
+}
+.empty { text-align: center; color: var(--muted); padding: 24px; }
+</style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <div>
+            <h1>My Habits</h1>
+            <p class="subtitle">Маленькі кроки — великі результати.</p>
+        </div>
+        <div class="toolbar">
+            <button type="button" id="exportBtn">Експорт JSON</button>
+            <button type="button" id="importBtn">Імпорт</button>
+            <input type="file" id="importFile" accept="application/json" hidden>
+        </div>
+    </header>
+    <div class="stats">
+        <div class="stat"><small>Виконано сьогодні</small><strong id="completed">0/0</strong></div>
+        <div class="stat"><small>Прогрес дня</small><strong id="percent">0%</strong></div>
+        <div class="stat"><small>Найкраща серія</small><strong id="bestStreak">0 дн.</strong></div>
+    </div>
+    <div class="card">
+        <div class="card-head"><h3>Мій прогрес за день</h3><small id="todayLabel"></small></div>
+        <div class="progress"><div class="bar" id="bar"></div></div>
+    </div>
+    <div class="card">
+        <div class="card-head"><h3>Загальний прогрес за 14 днів</h3><small id="chartPeriod"></small></div>
+        <div class="donut-layout">
+            <div class="donut" id="statsChart" role="img" aria-label="Відсоток виконаних звичок за 14 днів">
+                <svg viewBox="0 0 180 180" aria-hidden="true">
+                    <circle class="donut-track" cx="90" cy="90" r="72"></circle>
+                    <circle class="donut-value" id="donutValue" cx="90" cy="90" r="72"></circle>
+                </svg>
+                <div class="donut-center">
+                    <strong id="chartPercent">0%</strong>
+                    <span>виконано</span>
+                </div>
+            </div>
+            <div class="donut-legend">
+                <div><span class="legend-dot done-dot"></span><span>Виконано</span><strong id="chartDone">0</strong></div>
+                <div><span class="legend-dot missed-dot"></span><span>Не виконано</span><strong id="chartRemaining">0</strong></div>
+                <p class="chart-caption" id="chartCaption">Тут буде статистика за останні 14 днів.</p>
+            </div>
+        </div>
+        <div class="cat-list" id="categoryStats"></div>
+    </div>
+    <div class="controls">
+        <div class="filters" id="filters">
+            <button type="button" class="filter-btn active" data-filter="all">Усі</button>
+            <button type="button" class="filter-btn" data-filter="todo">Залишилось</button>
+            <button type="button" class="filter-btn" data-filter="done">Виконані</button>
+        </div>
+        <input id="searchHabit" class="search-input" placeholder="Пошук звички...">
+    </div>
+    <div id="habits"></div>
+    <form class="card" id="addForm">
+        <h3>Нова звичка</h3>
+        <div class="form-row">
+            <input id="newHabit" placeholder="Наприклад: Читати 20 хвилин" required>
+            <select id="newCategory">
+                <option value="Здоровʼя">Здоровʼя</option>
+                <option value="Спорт">Спорт</option>
+                <option value="Навчання">Навчання</option>
+                <option value="Рутина">Рутина</option>
+            </select>
+        </div>
+        <button type="submit" class="add primary">Додати звичку</button>
+        <div class="status" id="statusMsg"></div>
+    </form>
+</div>
+<script>
+(() => {
+    const STORAGE_KEY = "my_habits_v4";
+    const DAY_NAMES = ["Нд", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+    function makeId() {
+        try { if (window.crypto && typeof crypto.randomUUID === "function") return crypto.randomUUID(); } catch {}
+        return "h_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
+    }
+    const DEFAULT_HABITS = [
+        { id: makeId(), name: "Читати книгу", category: "Навчання", history: [] },
+        { id: makeId(), name: "Прогулянка", category: "Здоровʼя", history: [] },
+        { id: makeId(), name: "Тренування", category: "Спорт", history: [] },
+        { id: makeId(), name: "Пити достатньо води", category: "Рутина", history: [] }
+    ];
+    let currentFilter = "all", selectedChartKey = null, latestChartModel = null;
+    function formatDate(d) {
+        return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+    }
+    function getLastNDays(n) {
+        const days = [], base = new Date();
+        base.setHours(0,0,0,0);
+        for (let i = n - 1; i >= 0; i--) {
+            const d = new Date(base); d.setDate(base.getDate() - i);
+            days.push({ key: formatDate(d), label: DAY_NAMES[d.getDay()], dayNum: d.getDate() });
+        }
+        return days;
+    }
+    function normalizeHabits(rawList) {
+        if (!Array.isArray(rawList)) return null;
+        return rawList.map(h => ({
+            id: h && h.id ? String(h.id) : makeId(),
+            name: String(h && h.name ? h.name : "Без назви").trim() || "Без назви",
+            category: h && h.category ? String(h.category) : "Рутина",
+            history: Array.isArray(h && h.history)
+                ? [...new Set(h.history.map(String).filter(date => /^\\d{4}-\\d{2}-\\d{2}$/.test(date)))]
+                : []
+        }));
+    }
+    function loadHabits() {
+        try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (!raw) return DEFAULT_HABITS.map(h => ({ ...h, history: [] }));
+            return normalizeHabits(JSON.parse(raw)) || DEFAULT_HABITS.map(h => ({ ...h, history: [] }));
+        } catch { return DEFAULT_HABITS.map(h => ({ ...h, history: [] })); }
+    }
+    let habits = loadHabits();
+    function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(habits)); } catch {} }
+    function calcStreak(set, todayKey) {
+        let streak = 0, cursor = new Date(); cursor.setHours(0,0,0,0);
+        if (!set.has(todayKey)) cursor.setDate(cursor.getDate() - 1);
+        while (set.has(formatDate(cursor))) { streak++; cursor.setDate(cursor.getDate() - 1); }
+        return streak;
+    }
+    function calcConsistency7d(set, last7Keys) {
+        let done = 0; for (const k of last7Keys) if (set.has(k)) done++;
+        return Math.round((done / 7) * 100);
+    }
+    function setStatus(text) { document.getElementById("statusMsg").textContent = text; }
+    function toggleDate(habitId, dateKey) {
+        const habit = habits.find(h => h.id === habitId); if (!habit) return;
+        const idx = habit.history.indexOf(dateKey);
+        if (idx >= 0) habit.history.splice(idx, 1); else habit.history.push(dateKey);
+        save(); render();
+    }
+    function renderChart(last14, prepared) {
+        const possible = last14.length * prepared.length;
+        let completed = 0;
+
+        for (const day of last14) {
+            for (const item of prepared) {
+                if (item.set.has(day.key)) completed++;
+            }
+        }
+
+        const percent = possible ? Math.round((completed / possible) * 100) : 0;
+        const circumference = 2 * Math.PI * 72;
+        const ring = document.getElementById("donutValue");
+
+        ring.style.strokeDasharray = String(circumference);
+        ring.style.strokeDashoffset = String(circumference * (1 - percent / 100));
+        document.getElementById("chartPercent").textContent = `${percent}%`;
+        document.getElementById("chartDone").textContent = completed.toLocaleString("uk-UA");
+        document.getElementById("chartRemaining").textContent = (possible - completed).toLocaleString("uk-UA");
+        document.getElementById("chartPeriod").textContent = `${last14[0].key} — ${last14[last14.length - 1].key}`;
+        document.getElementById("chartCaption").textContent = possible
+            ? `Виконано ${completed} із ${possible} запланованих дій за 14 днів.`
+            : "Додай звички, щоб побачити статистику.";
+        document.getElementById("statsChart").setAttribute(
+            "aria-label",
+            `Виконано ${percent} відсотків звичок за останні 14 днів`
+        );
+    }
+
+    function renderCategoryStats(prepared) {
+        const wrap = document.getElementById("categoryStats");
+        const map = new Map();
+
+        for (const { habit, doneToday } of prepared) {
+            const current = map.get(habit.category) || { total: 0, done: 0 };
+            current.total++;
+            if (doneToday) current.done++;
+            map.set(habit.category, current);
+        }
+
+        const fragment = document.createDocumentFragment();
+        for (const [category, stats] of map) {
+            const percent = Math.round((stats.done / stats.total) * 100);
+            const row = document.createElement("div");
+            row.className = "cat-row";
+
+            const name = document.createElement("span");
+            name.textContent = category;
+
+            const track = document.createElement("div");
+            track.className = "cat-bar-bg";
+            const bar = document.createElement("div");
+            bar.className = "cat-bar";
+            bar.style.width = `${percent}%`;
+            track.append(bar);
+
+            const value = document.createElement("small");
+            value.style.textAlign = "right";
+            value.textContent = `${stats.done}/${stats.total} (${percent}%)`;
+
+            row.append(name, track, value);
+            fragment.append(row);
+        }
+        wrap.replaceChildren(fragment);
+    }
+
+    function render() {
+        const list = document.getElementById("habits");
+        const query = document.getElementById("searchHabit").value.trim().toLowerCase();
+        const last28 = getLastNDays(28), last14 = last28.slice(-14), last7Keys = last28.slice(-7).map(d => d.key);
+        const todayObj = last28[last28.length - 1], todayKey = todayObj.key;
+        document.getElementById("todayLabel").textContent = `${todayObj.label}, ${todayKey}`;
+        let completedToday = 0, maxStreak = 0;
+        const prepared = habits.map(habit => {
+            const set = new Set(habit.history), doneToday = set.has(todayKey);
+            if (doneToday) completedToday++;
+            const streak = calcStreak(set, todayKey);
+            if (streak > maxStreak) maxStreak = streak;
+            return { habit, set, doneToday, streak, consistency: calcConsistency7d(set, last7Keys) };
+        });
+        const percent = habits.length ? Math.round((completedToday / habits.length) * 100) : 0;
+        document.getElementById("completed").textContent = `${completedToday}/${habits.length}`;
+        document.getElementById("percent").textContent = `${percent}%`;
+        document.getElementById("bestStreak").textContent = `${maxStreak} дн.`;
+        document.getElementById("bar").style.width = `${percent}%`;
+        renderChart(last14, prepared);
+        renderCategoryStats(prepared);
+        const visible = prepared.filter(({ habit, doneToday }) => {
+            if (currentFilter === "todo" && doneToday) return false;
+            if (currentFilter === "done" && !doneToday) return false;
+            if (query) return habit.name.toLowerCase().includes(query) || habit.category.toLowerCase().includes(query);
+            return true;
+        });
+        if (!visible.length) { list.innerHTML = `<div class="card empty">Немає звичок за заданими умовами.</div>`; return; }
+        const fragment = document.createDocumentFragment();
+        for (const { habit, set, doneToday, streak, consistency } of visible) {
+            const card = document.createElement("div");
+            card.className = "card habit" + (doneToday ? " done" : ""); card.dataset.id = habit.id;
+            const cellsHtml = last28.map(day => `<button type="button" class="${set.has(day.key)?"heat-cell done":"heat-cell"}" data-action="toggle-date" data-date="${day.key}" title="${day.label}, ${day.key}">${day.dayNum}</button>`).join("");
+            card.innerHTML = `<div class="habit-top"><div><div class="habit-name"></div><div class="habit-meta"><span class="badge"></span><span class="streak">Серія: ${streak} дн.</span><span class="consistency">7д: ${consistency}%</span></div></div><div class="actions"><button type="button" class="check ${doneToday?"done":""}" data-action="toggle-today">${doneToday?"Готово":"Виконати"}</button><button type="button" class="delete" data-action="delete">✕</button></div></div><div><div class="heatmap-label"><span>Останні 28 днів</span><span>Клікни день для редагування</span></div><div class="heatmap">${cellsHtml}</div></div>`;
+            card.querySelector(".habit-name").textContent = habit.name;
+            card.querySelector(".badge").textContent = habit.category;
+            fragment.append(card);
+        }
+        list.replaceChildren(fragment);
+    }
+    document.getElementById("addForm").addEventListener("submit", e => {
+        e.preventDefault();
+        const input = document.getElementById("newHabit"), category = document.getElementById("newCategory").value, name = input.value.trim();
+        if (!name) return;
+        habits.push({ id: makeId(), name, category, history: [] });
+        input.value = ""; input.focus(); save(); render(); setStatus(`Додано: «${name}»`);
+    });
+    document.getElementById("filters").addEventListener("click", e => {
+        const btn = e.target.closest(".filter-btn"); if (!btn) return;
+        currentFilter = btn.dataset.filter;
+        document.querySelectorAll(".filter-btn").forEach(b => b.classList.toggle("active", b === btn));
+        render();
+    });
+    document.getElementById("searchHabit").addEventListener("input", render);
+    document.getElementById("habits").addEventListener("click", e => {
+        const actionBtn = e.target.closest("button[data-action]"); if (!actionBtn) return;
+        const card = actionBtn.closest(".habit"); if (!card) return;
+        const habitId = card.dataset.id, action = actionBtn.dataset.action;
+        if (action === "toggle-today") toggleDate(habitId, formatDate(new Date()));
+        else if (action === "toggle-date") toggleDate(habitId, actionBtn.dataset.date);
+        else if (action === "delete" && confirm("Видалити цю звичку?")) { habits = habits.filter(h => h.id !== habitId); save(); render(); }
+    });
+    document.getElementById("exportBtn").addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify(habits, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob), a = document.createElement("a");
+        a.href = url; a.download = `habits-${formatDate(new Date())}.json`; a.click(); URL.revokeObjectURL(url);
+    });
+    document.getElementById("importBtn").addEventListener("click", () => document.getElementById("importFile").click());
+    document.getElementById("importFile").addEventListener("change", event => {
+        const file = event.target.files?.[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            try {
+                const normalized = normalizeHabits(JSON.parse(reader.result));
+                if (!normalized) throw new Error("Invalid");
+                habits = normalized; save(); render(); setStatus("Дані успішно імпортовано.");
+            } catch { setStatus("Помилка: некоректний JSON-файл."); }
+        };
+        reader.readAsText(file); event.target.value = "";
+    });
+    render();
+
+    // Offline support for browsers that support service workers (requires HTTPS or localhost).
+    if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+            navigator.serviceWorker.register("./sw.js").catch(error => {
+                console.warn("Не вдалося зареєструвати офлайн-режим:", error);
+            });
+        });
+    }
+})();
+</script>
+</body>
+</html>
